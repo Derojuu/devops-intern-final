@@ -1,4 +1,4 @@
-FROM nginx:1.27.3-alpine
+FROM nginx:1.27.3-alpine-slim
 
 ARG BUILD_SHA=dev
 
