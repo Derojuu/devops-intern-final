@@ -1,0 +1,132 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_NAME: ghcr.io/derojuu/devops-intern-final
+
+jobs:
+  lint:
+    name: Lint scripts and Dockerfile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run ShellCheck on scripts
+        run: shellcheck scripts/*.sh
+
+      - name: Run Hadolint on Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: app/Dockerfile
+
+  build:
+    name: Build container image
+    needs: [lint]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        run: |
+          docker build \
+            --build-arg "BUILD_SHA=${GITHUB_SHA}" \
+            --tag "devops-intern-final:${GITHUB_SHA}" \
+            ./app
+          docker images "devops-intern-final:${GITHUB_SHA}"
+          docker save -o /tmp/nginx-app.tar "devops-intern-final:${GITHUB_SHA}"
+
+      - name: Upload image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nginx-app-image
+          path: /tmp/nginx-app.tar
+          retention-days: 1
+
+  test:
+    name: Test container health
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nginx-app-image
+          path: /tmp
+
+      - name: Load image and start container
+        run: |
+          docker load --input /tmp/nginx-app.tar
+          docker run -d --name nginx-test -p 8080:8080 "devops-intern-final:${GITHUB_SHA}"
+
+      - name: Wait for container readiness and run checks
+        run: |
+          ./scripts/sysinfo.sh
+          for i in $(seq 1 15); do
+            if ./scripts/healthcheck.sh http://localhost:8080/healthz; then
+              break
+            fi
+            if [ "$i" -eq 15 ]; then
+              docker logs nginx-test
+              exit 1
+            fi
+            sleep 1
+          done
+          ./scripts/healthcheck.sh http://localhost:8080/
+          curl -i -s http://localhost:8080/
+          echo ""
+          curl -i -s http://localhost:8080/healthz
+
+      - name: Stop and remove test container
+        if: always()
+        run: docker rm -f nginx-test || true
+
+  publish:
+    name: Publish image to GHCR
+    needs: [test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push image to GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: ./app
+          push: true
+          build-args: |
+            BUILD_SHA=${{ github.sha }}
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.IMAGE_NAME }}:latest
