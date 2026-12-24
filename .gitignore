@@ -1,0 +1,28 @@
+# IDE and editor metadata
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs and temporary artifacts
+*.log
+tmp/
+dist/
+
+# Environment and secrets
+.env
+.env.*
+*.pem
+*.key
+*.crt
+
+# Monitoring local data
+monitoring/data/
+monitoring/loki-data/
+monitoring/grafana-data/
