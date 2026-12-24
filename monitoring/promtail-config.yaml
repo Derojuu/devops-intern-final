@@ -29,6 +29,10 @@ scrape_configs:
         regex: '(.+)'
         target_label: service
       - source_labels: ['service', '__meta_docker_container_name']
+        regex: '^;/([a-zA-Z0-9_]+)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+        replacement: '$1'
+        target_label: service
+      - source_labels: ['service', '__meta_docker_container_name']
         regex: '^;/(.+)$'
         replacement: '$1'
         target_label: service
