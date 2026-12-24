@@ -153,10 +153,8 @@ curl -i http://localhost:8080/healthz
 
 ```text
 IMAGE                                                          ID             DISK USAGE   CONTENT SIZE
-devops-intern-final:<commit-sha>                               <image-id>     ~22MB        ~12MB
+devops-intern-final:b06b748bf36efb8853ff22239e57b272e8124fc1   df4cb564d421       19.4MB         5.43MB
 ```
-
-*(See CI `Build container image` job logs on `main` for the exact commit-stamped image size.)*
 
 `curl -i http://localhost:8080/`:
 
